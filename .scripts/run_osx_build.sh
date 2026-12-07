@@ -32,24 +32,26 @@ MICROMAMBA_VERSION="2.10.0-0"
 MINIFORGE_VERSION="26.9.4-2"
 if [[ "${arch}" == "x86_64" ]]; then
   arch="64"
-  MICROMAMBA_SHA256="8421462a1ef1df9f7acd114f9e2a24c1332ce4f4e29f44465b4acb44e2755172"
+  MICROMAMBA_SHA256="17b20c4271d65c030a5c86788f5ca86eb575187209f626edabdb8c6a875c6838"
   MINIFORGE_SHA256="30e82ce68875fc50b917a3a541ea0516272866584187f7ea980ce8eaf715807d"
 else
   # arch is already correct
-  MICROMAMBA_SHA256="c547639f5caf742236641c362746abb4a3505774753ecd08fe341643670c4c01"
+  MICROMAMBA_SHA256="acef4eaab19ec2174ad5a449e5aad981ca326270db819502ff096a92fc31caa6"
   MINIFORGE_SHA256="fb567612b76f4ef46de326f04425dbe381b6afc6a66c545f5043255a5ef34258"
 fi
 
 ( startgroup "Provisioning base env with micromamba" ) 2> /dev/null
 
 MAMBA_ROOT_PREFIX="${MINIFORGE_HOME}-micromamba-$(date +%s)"
-MICROMAMBA_URL="https://github.com/mamba-org/micromamba-releases/releases/download/${MICROMAMBA_VERSION}/micromamba-osx-${arch}"
+MICROMAMBA_URL="https://conda.anaconda.org/conda-forge/osx-${arch}/micromamba-${MICROMAMBA_VERSION}.tar.bz2"
 MICROMAMBA_TMPDIR=$(mktemp -d)
-MICROMAMBA_EXE=${MICROMAMBA_TMPDIR}/micromamba
+MICROMAMBA_TARBALL=${MICROMAMBA_TMPDIR}/micromamba.tar.bz2
+MICROMAMBA_EXE=${MICROMAMBA_TMPDIR}/bin/micromamba
 
 echo "Downloading micromamba ${MICROMAMBA_VERSION}"
-curl --fail --retry 5 --retry-delay 5 -L -o "${MICROMAMBA_EXE}" "${MICROMAMBA_URL}"
-echo "${MICROMAMBA_SHA256} *${MICROMAMBA_EXE}" | shasum -a 256 -c
+curl --fail --retry 5 --retry-delay 5 -L -o "${MICROMAMBA_TARBALL}" "${MICROMAMBA_URL}"
+echo "${MICROMAMBA_SHA256} *${MICROMAMBA_TARBALL}" | shasum -a 256 -c
+tar -xjf "${MICROMAMBA_TARBALL}" -C "${MICROMAMBA_TMPDIR}" bin/micromamba
 chmod +x "${MICROMAMBA_EXE}"
 
 echo Creating environment
@@ -60,7 +62,7 @@ echo "Moving pkgs cache from ${MAMBA_ROOT_PREFIX} to ${MINIFORGE_HOME}"
 mv "${MAMBA_ROOT_PREFIX}/pkgs" "${MINIFORGE_HOME}"
 
 echo Cleaning up micromamba
-rm -rf "${MAMBA_ROOT_PREFIX}" "${MICROMAMBA_EXE}" || :
+rm -rf "${MAMBA_ROOT_PREFIX}" "${MICROMAMBA_TMPDIR}" || :
 
 ( endgroup "Provisioning base env with micromamba" ) 2> /dev/null
 

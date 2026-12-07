@@ -27,29 +27,33 @@ set "MINIFORGE_VERSION=26.9.4-2"
 if "%PROCESSOR_ARCHITECTURE%"=="AMD64" (
     set "short_arch=64"
     set "full_arch=x86_64"
-    set "MICROMAMBA_SHA256=f8b4284bd4eb1134122eaf93b3ea6c7be567e596de5829e1a6f478e34e41974a"
+    set "MICROMAMBA_SHA256=6283f25f8142606d86e81a43c7103b5d4f1d5c2027e3f9d7326eff23b33930d8"
     set "MINIFORGE_SHA256=9d83983669bc5d3b5dd4c631454bf953c3caf4ac78b9c9ada9971e5b021d83c3"
 ) else (
     set "short_arch=arm64"
     set "full_arch=arm64"
-    set "MICROMAMBA_SHA256=1fcb3463c684d02366a3d447c153d00922decb16999eef7fb4634d0942a9093e"
+    set "MICROMAMBA_SHA256=1b3ef76e5f720fdab959ae242de78636415691d61a83980916bebd3bc3a07c36"
     set "MINIFORGE_SHA256=4cbb52ff0239488723f5e7ed0f362d393fc471a733dcd5ee9b03c74f188010c4"
 )
 
 call :start_group "Provisioning base env with micromamba"
 
 set "MAMBA_ROOT_PREFIX=%MINIFORGE_HOME%-micromamba-%RANDOM%"
-set "MICROMAMBA_URL=https://github.com/mamba-org/micromamba-releases/releases/download/%MICROMAMBA_VERSION%/micromamba-win-%short_arch%"
+set "MICROMAMBA_URL=https://conda.anaconda.org/conda-forge/win-%short_arch%/micromamba-%MICROMAMBA_VERSION%.tar.bz2"
 set "MICROMAMBA_TMPDIR=%TMP%\micromamba-%RANDOM%"
-set "MICROMAMBA_EXE=%MICROMAMBA_TMPDIR%\micromamba.exe"
+set "MICROMAMBA_TARBALL=%MICROMAMBA_TMPDIR%\micromamba.tar.bz2"
+set "MICROMAMBA_EXE=%MICROMAMBA_TMPDIR%\Library\bin\micromamba.exe"
 
 echo Downloading micromamba %MICROMAMBA_VERSION% from %MICROMAMBA_URL%
 if not exist "%MICROMAMBA_TMPDIR%" mkdir "%MICROMAMBA_TMPDIR%"
-powershell -ExecutionPolicy Bypass -Command "(New-Object Net.WebClient).DownloadFile('%MICROMAMBA_URL%', '%MICROMAMBA_EXE%')"
+call :download "%MICROMAMBA_URL%" "%MICROMAMBA_TARBALL%"
 if !errorlevel! neq 0 exit /b !errorlevel!
 
 if "%MICROMAMBA_SHA256%"=="" exit /b 1
-powershell -ExecutionPolicy Bypass -Command "$h = Get-FileHash '%MICROMAMBA_EXE%' -ErrorAction Stop; if ($h.Hash -ne $env:MICROMAMBA_SHA256) { Write-Error "SHA256 mismatch:`n  Expected: $env:MICROMAMBA_SHA256`n  Actual:   $($h.Hash)"; exit 1 }"
+powershell -ExecutionPolicy Bypass -Command "$h = Get-FileHash '%MICROMAMBA_TARBALL%' -ErrorAction Stop; if ($h.Hash -ne $env:MICROMAMBA_SHA256) { Write-Error "SHA256 mismatch:`n  Expected: $env:MICROMAMBA_SHA256`n  Actual:   $($h.Hash)"; exit 1 }"
+if !errorlevel! neq 0 exit /b !errorlevel!
+:: Use the Windows-provided bsdtar, not a tar from Git/MSYS2 that may be on PATH
+"%SystemRoot%\System32\tar.exe" -xjf "%MICROMAMBA_TARBALL%" -C "%MICROMAMBA_TMPDIR%" Library/bin/micromamba.exe
 if !errorlevel! neq 0 exit /b !errorlevel!
 
 echo Creating environment
@@ -156,6 +160,12 @@ if /i "%UPLOAD_PACKAGES%" == "true" (
 )
 
 exit
+
+:: Download a URL (first argument) to a file (second argument), retrying transient failures
+
+:download
+powershell -NoProfile -ExecutionPolicy Bypass -Command "for ($i = 1; $i -le 5; $i++) { try { (New-Object Net.WebClient).DownloadFile('%~1', '%~2'); exit 0 } catch { Write-Host ('Download of %~1 failed (attempt ' + $i + '/5): ' + $_.Exception.Message); if ($i -lt 5) { Start-Sleep -Seconds 10 } } }; exit 1"
+exit /b %errorlevel%
 
 :: Logging subroutines
 
