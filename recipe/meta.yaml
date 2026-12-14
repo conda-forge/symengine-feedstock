@@ -8,9 +8,6 @@ package:
 source:
   url: https://github.com/symengine/symengine/releases/download/v{{ version }}/symengine-{{ version }}.tar.gz
   sha256: 83a76f0acae37d24854b402699c62cc68135df822cf9bdeef3482a39546ba618
-  patches:
-    # series.h(235): error C2676: binary '/=': 'Poly' does not define this operator
-    - poly.patch
 
 build:
   number: 0
