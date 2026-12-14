@@ -222,6 +222,3 @@ Feedstock Maintainers
 * [@certik](https://github.com/certik/)
 * [@isuruf](https://github.com/isuruf/)
 
-
-<!-- dummy commit to enable rerendering -->
-
